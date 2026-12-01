@@ -4,7 +4,7 @@
   var WT = window.WT;
   var $ = function (id) { return document.getElementById(id); };
   var state = { lessonId: null };
-  var APP_VERSION = "v27"; // sw.js 의 CACHE 번호와 같게 올린다(설정 맨 아래에 보여 태블릿이 새 버전인지 확인)
+  var APP_VERSION = "v29"; // sw.js 의 CACHE 번호와 같게 올린다(설정 맨 아래에 보여 태블릿이 새 버전인지 확인)
 
   var SOURCE_LABEL = { practice: "연습 페이지", book: "교재 예문", exam: "지난 시험 문장", "new": "새 문장" };
 
@@ -273,7 +273,8 @@
   // 번호 상자에 넣을 글자: 단어는 Lesson 번호, chunk 는 제목의 숫자들(예: 7·8)
   function lessonNo(it) {
     if (it.kind === "word") return String(it.data.lesson);
-    var nums = String(it.data.title || "").match(/\d+/g);
+    // 반 이름의 숫자(예: Sapling2 B 의 2)는 빼고 「Chunk Quiz」 뒤의 숫자만 쓴다.
+    var nums = String(titleParts(it).main || "").match(/\d+/g);
     return nums ? nums.join("·") : "?";
   }
 
@@ -1564,6 +1565,8 @@
   }
 
   function init() {
+    // 예전 앱으로 이름이 바뀐 묶음을 먼저 받았을 수 있으니, 켤 때마다 예전 이름의 기록을 새 이름으로 옮긴다.
+    try { WT.store.migrateSynced(); } catch (e) {}
     bind();
     initSettings();
     renderSync();

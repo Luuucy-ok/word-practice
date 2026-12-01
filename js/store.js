@@ -74,6 +74,7 @@
     var all = syncedAll();
     all[state.child] = { publishedAt: state.publishedAt, syncedAt: state.syncedAt, lessons: state.lessons };
     saveSyncedAll(all);
+    migrateLessons(state.lessons); // 이름이 바뀐 단원의 예전 기록을 새 이름으로 옮긴다
   }
   function clearSynced(child) {
     if (!child) { saveSyncedAll({}); return; }
@@ -572,7 +573,78 @@
     }, null, 1);
   }
 
+  // ---------------------------------------------------------------- 단원 이름이 바뀌었을 때 기록 옮기기
+  // 단원 id 는 제목·단계 표기(class_code)로 만들어서, 부모님이 이름을 고치면 id 가 바뀐다.
+  // 단원 데이터의 prev_ids(예전 id 목록)를 보고 예전 id 의 기록을 새 id 로 옮긴다. 새 id 에 같은 기록이 이미 있으면 새 쪽을 남긴다.
+  function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  function moveLessonRecords(oldId, newId) {
+    if (typeof oldId !== "string" || typeof newId !== "string" || !oldId || oldId === newId) return 0;
+    var n = 0;
+    var s = settings();
+    var sChanged = false;
+    ["done", "academy"].forEach(function (k) {
+      if (isObj(s[k]) && own(s[k], oldId)) {
+        if (!own(s[k], newId)) s[k][newId] = s[k][oldId];
+        delete s[k][oldId];
+        sChanged = true; n++;
+      }
+    });
+    if (sChanged) saveSettings(s);
+    [[weakAll, saveWeak], [boxAll, saveBox]].forEach(function (p) {
+      var all = p[0]();
+      if (!isObj(all) || !isObj(all[oldId])) return;
+      var dst = isObj(all[newId]) ? all[newId] : {};
+      Object.keys(all[oldId]).forEach(function (key) { if (!own(dst, key)) { dst[key] = all[oldId][key]; n++; } });
+      all[newId] = dst;
+      delete all[oldId];
+      p[1](all);
+    });
+    var fixes = fixesAll();
+    if (fixes.some(function (f) { return f.id === oldId; })) {
+      var keep = fixes.filter(function (f) { return f.id !== oldId; });
+      fixes.forEach(function (f) {
+        if (f.id !== oldId) return;
+        if (!keep.some(function (x) { return x.id === newId && samePath(x.path, f.path); })) { keep.push(Object.assign({}, f, { id: newId })); n++; }
+      });
+      saveFixes(keep);
+    }
+    var res = resultsAll();
+    if (res.some(function (r) { return r.lessonId === oldId; })) {
+      res.forEach(function (r) { if (r.lessonId === oldId) { r.lessonId = newId; n++; } });
+      write(KEY_RESULTS, JSON.stringify(res.slice(0, MAX_RESULTS)));
+    }
+    var day = parse(read(KEY_BOXDAY), {});
+    if (isObj(day)) {
+      var dChanged = false;
+      Object.keys(day).forEach(function (owner) {
+        var r = day[owner];
+        if (!isObj(r) || !Array.isArray(r.keys)) return;
+        r.keys = r.keys.map(function (k) {
+          if (typeof k === "string" && k.indexOf(oldId + "\u0001") === 0) { dChanged = true; return newId + k.slice(oldId.length); }
+          return k;
+        });
+      });
+      if (dChanged) write(KEY_BOXDAY, JSON.stringify(day));
+    }
+    return n;
+  }
+  function migrateLessons(lessons) {
+    var n = 0;
+    (lessons || []).forEach(function (raw) {
+      if (!isObj(raw) || !Array.isArray(raw.prev_ids)) return;
+      var id = lessonId(raw);
+      raw.prev_ids.forEach(function (old) { n += moveLessonRecords(old, id); });
+    });
+    return n;
+  }
+  function migrateSynced() {
+    var all = syncedAll(), n = 0;
+    Object.keys(all).forEach(function (k) { if (all[k] && Array.isArray(all[k].lessons)) n += migrateLessons(all[k].lessons); });
+    return n;
+  }
+
   WT.store = {
+    moveLessonRecords: moveLessonRecords, migrateLessons: migrateLessons, migrateSynced: migrateSynced,
     list: list, remove: remove, removeAll: removeAll, settings: settings, saveSettings: saveSettings, mergeSettings: mergeSettings, doneAt: doneAt, setDone: setDone, academyAll: academyAll, academyFor: academyFor, setAcademy: setAcademy,
     importText: importText, exportAll: exportAll, isPersistent: function () { return persistent; },
     weakItems: weakItems, isWeak: isWeak, setWeak: setWeak, clearWeak: clearWeak, weakCount: weakCount, withWeak: withWeak,
