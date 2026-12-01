@@ -4,7 +4,7 @@
   var WT = window.WT;
   var $ = function (id) { return document.getElementById(id); };
   var state = { lessonId: null };
-  var APP_VERSION = "v26"; // sw.js 의 CACHE 번호와 같게 올린다(설정 맨 아래에 보여 태블릿이 새 버전인지 확인)
+  var APP_VERSION = "v27"; // sw.js 의 CACHE 번호와 같게 올린다(설정 맨 아래에 보여 태블릿이 새 버전인지 확인)
 
   var SOURCE_LABEL = { practice: "연습 페이지", book: "교재 예문", exam: "지난 시험 문장", "new": "새 문장" };
 
@@ -265,8 +265,9 @@
     var d = it.data;
     if (it.kind === "word") return { pre: "단어", main: "Lesson " + d.lesson, sub: d.title || "" };
     var t = d.title || "Chunk Quiz";
-    var m = /^(Chunk Quiz)\s+(.+)$/i.exec(t);
-    return m ? { pre: m[1], main: m[2], sub: "" } : { pre: "", main: t, sub: "" };
+    // 제목 앞에 반 이름이 붙어 있으면(예: Sapling B Chunk Quiz Lesson 1 & 2) 카드에도 그대로 보여 준다.
+    var m = /^(?:(.*?)\s+)?(Chunk Quiz)\s+(.+)$/i.exec(t);
+    return m ? { pre: (m[1] ? m[1] + " " : "") + m[2], main: m[3], sub: "" } : { pre: "", main: t, sub: "" };
   }
 
   // 번호 상자에 넣을 글자: 단어는 Lesson 번호, chunk 는 제목의 숫자들(예: 7·8)
