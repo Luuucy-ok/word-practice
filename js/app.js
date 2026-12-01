@@ -4,7 +4,7 @@
   var WT = window.WT;
   var $ = function (id) { return document.getElementById(id); };
   var state = { lessonId: null };
-  var APP_VERSION = "v29"; // sw.js 의 CACHE 번호와 같게 올린다(설정 맨 아래에 보여 태블릿이 새 버전인지 확인)
+  var APP_VERSION = "v30"; // sw.js 의 CACHE 번호와 같게 올린다(설정 맨 아래에 보여 태블릿이 새 버전인지 확인)
 
   var SOURCE_LABEL = { practice: "연습 페이지", book: "교재 예문", exam: "지난 시험 문장", "new": "새 문장" };
 
@@ -358,7 +358,8 @@
           // 화면에는 숨기고 읽기 프로그램·찾기용으로 전체 이름을 둔다(예: 단어 Lesson 7 The Coin Club)
           el("span", { "class": "sr", text: lessonTitle(it) }),
           el("div", { "class": "ln1" }, [
-            el("span", { "class": "lname", text: it.kind === "word" ? (tp.sub || "Lesson " + d.lesson) : (tp.pre || "Chunk Quiz") }),
+            // 단어 단원은 단계 표기(class_code, 예: Sapling2 B)가 있으면 이름 앞에 붙여 지난 학기 같은 번호의 단원과 구분한다.
+            el("span", { "class": "lname", text: it.kind === "word" ? ((d.class_code ? d.class_code + " · " : "") + (tp.sub || "Lesson " + d.lesson)) : (tp.pre || "Chunk Quiz") }),
             el("span", { "class": "owner", text: ownerLabel(d.owner) })
           ]),
           el("div", { "class": "chips" }, [
